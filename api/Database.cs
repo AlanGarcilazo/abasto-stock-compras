@@ -73,6 +73,7 @@ public sealed class InventoryDb(DbContextOptions<InventoryDb> options) : DbConte
     protected override void OnModelCreating(ModelBuilder model)
     {
         var product = model.Entity<Product>();
+        product.ToTable("Products", table => table.HasCheckConstraint("CK_Products_Units", "\"Stock\" >= 0 AND \"Minimum\" >= 0"));
         product.Property(p => p.Sku).HasMaxLength(24);
         product.Property(p => p.Name).HasMaxLength(90);
         product.Property(p => p.Unit).HasMaxLength(16);
@@ -86,6 +87,7 @@ public sealed class InventoryDb(DbContextOptions<InventoryDb> options) : DbConte
         purchase.HasOne<Depot>().WithMany().HasForeignKey(p => p.DepotId);
         purchase.HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseId);
         var line = model.Entity<PurchaseLine>();
+        line.ToTable("Lines", table => table.HasCheckConstraint("CK_Lines_Units", "\"Quantity\" > 0 AND \"Received\" BETWEEN 0 AND \"Quantity\""));
         line.HasIndex(l => new { l.PurchaseId, l.ProductId }).IsUnique();
         line.HasOne<Product>().WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
 

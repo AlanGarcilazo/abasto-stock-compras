@@ -7,7 +7,9 @@ const draft = createSlice({
   initialState: empty,
   reducers: {
     reset: () => empty,
-    reference(state, action: PayloadAction<string>) { state.reference = action.payload },
+    reference(state, action: PayloadAction<string>) {
+      state.reference = action.payload
+    },
     amount(state, action: PayloadAction<{ id: string; value: string }>) {
       state.amounts[action.payload.id] = action.payload.value
     },

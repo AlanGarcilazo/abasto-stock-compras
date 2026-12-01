@@ -13,5 +13,9 @@ const theme = createTheme({
   components: { MuiButton: { styleOverrides: { root: { textTransform: 'none', fontWeight: 680 } } } },
 })
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <Provider store={store}><ThemeProvider theme={theme}><App /></ThemeProvider></Provider>,
+  <Provider store={store}>
+    <ThemeProvider theme={theme}>
+      <App />
+    </ThemeProvider>
+  </Provider>,
 )

@@ -70,6 +70,7 @@ if (openBrowser)
 {
     app.Lifetime.ApplicationStarted.Register(() => {
         Console.WriteLine($"Abasto está disponible en {localAddress}");
+        if (Environment.GetEnvironmentVariable("ABASTO_OPEN_BROWSER") == "0") return;
         try { Process.Start(new ProcessStartInfo(localAddress) { UseShellExecute = true }); }
         catch (Exception) { Console.WriteLine("Abrí esa dirección en tu navegador."); }
     });
