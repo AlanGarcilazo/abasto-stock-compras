@@ -12,7 +12,10 @@ if (
   origin.hash
 )
   throw new Error('ABASTO_API_ORIGIN debe ser un origen HTTPS sin ruta ni credenciales.')
-await writeFile(
-  'web/dist/_redirects',
-  '/api/* ' + origin.origin + '/api/:splat 200!\n/* /index.html 200\n',
-)
+const redirects = [
+  `/api/* ${origin.origin}/api/:splat 200!`,
+  `/ ${origin.origin}/index.html 200!`,
+  `/index.html ${origin.origin}/index.html 200!`,
+  `/* ${origin.origin}/:splat 200`,
+]
+await writeFile('web/dist/_redirects', redirects.join('\n') + '\n')

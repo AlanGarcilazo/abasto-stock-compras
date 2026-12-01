@@ -2,7 +2,7 @@
 
 Aplicación de inventario para un depósito. Permite detectar faltantes, emitir órdenes a proveedores y recibirlas en varias entregas. Cada entrada de mercadería queda vinculada al remito, al producto y a la orden que la originó.
 
-[Descargar para Windows x64](https://github.com/AlanGarcilazo/abasto-stock-compras/releases/latest/download/Abasto-Windows.zip) · [Versiones](https://github.com/AlanGarcilazo/abasto-stock-compras/releases) · [Pruebas automáticas](https://github.com/AlanGarcilazo/abasto-stock-compras/actions/workflows/verify.yml)
+[Abrir la demo](https://abasto-stock-compras.netlify.app/) · [Descargar para Windows x64](https://github.com/AlanGarcilazo/abasto-stock-compras/releases/latest/download/Abasto-Windows.zip) · [Versiones](https://github.com/AlanGarcilazo/abasto-stock-compras/releases) · [Pruebas automáticas](https://github.com/AlanGarcilazo/abasto-stock-compras/actions/workflows/verify.yml)
 
 ![Panel de Abasto con los indicadores, faltantes y órdenes del depósito](https://github.com/AlanGarcilazo/abasto-stock-compras/releases/latest/download/panel-desktop.png)
 
@@ -30,7 +30,7 @@ dotnet run --project api
 
 En otra terminal, ejecutá `npm run dev` y abrí la URL de Vite. Las peticiones a `/api` van al servidor local del puerto 5294. Para distribuir el sitio en un solo servidor, compilá con `npm run build`, copiá `web/dist` a `api/wwwroot` y ejecutá `dotnet publish api -c Release`. El flujo de GitHub Actions genera los paquetes para IIS y Windows.
 
-Para la interfaz de Netlify, configurá `ABASTO_API_ORIGIN` con el origen HTTPS del servidor de Abasto. El proceso de build genera las reglas para enviar `/api/*` a ese servidor. La cadena SQL solo se configura en el servidor.
+Para publicar en Netlify, configurá `ABASTO_API_ORIGIN` con el origen HTTPS del servidor de Abasto. Netlify sirve los recursos estáticos del panel y reenvía las solicitudes de HTML y `/api/*` al servidor. Así el navegador recibe la página con los avisos que agrega el alojamiento gratuito. La cadena de conexión a SQL Server se configura en IIS mediante `ConnectionStrings__Abasto`.
 
 ## Implementación
 
