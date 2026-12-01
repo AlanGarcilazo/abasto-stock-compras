@@ -1,0 +1,19 @@
+ABASTO | STOCK Y COMPRAS
+
+1. Extraé todo el ZIP en una carpeta.
+2. Abrí "Iniciar Abasto.cmd". El panel se abre en http://127.0.0.1:5294.
+3. Dejá la consola abierta mientras usás el sistema. Cerrala al terminar.
+
+El paquete incluye la interfaz y el servidor .NET para Windows x64.
+Requiere Microsoft SQL Server Express LocalDB. Si ya usás la instancia
+MSSQLLocalDB, el programa crea un catálogo separado, AbastoStockCompras.
+Descarga oficial: https://www.microsoft.com/sql-server/sql-server-downloads
+En el instalador de Express, elegí Descargar medios y después LocalDB.
+
+Para volver al mismo depósito usá el mismo navegador y perfil. Borrar
+los datos del sitio genera otro depósito de ejemplo. Los datos del
+depósito se almacenan en SQL Server.
+
+Prueba rápida: abrí una orden de compra, elegí Registrar recepción,
+cargá un remito e ingresá solo parte de lo pedido. Al guardar, revisá
+el saldo pendiente y el movimiento de entrada que enlaza a la orden.
