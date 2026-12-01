@@ -1,0 +1,14 @@
+node_modules/
+web/dist/
+**/bin/
+**/obj/
+api/wwwroot/
+.env
+.env.local
+*.user
+*.pubxml.user
+artifacts/
+playwright-report/
+test-results/
+.netlify/
+.vs/

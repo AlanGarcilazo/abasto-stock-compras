@@ -1,0 +1,136 @@
+name: Verificar y distribuir Abasto
+on:
+  push:
+    branches: [main, proyecto-abasto]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: SQL Server, API y navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Abasto-CI-${{ github.run_id }}-Qx9
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Abasto-CI-${{ github.run_id }}-Qx9 -C -Q 'SELECT 1'"
+          --health-interval 5s --health-timeout 4s --health-retries 30
+    env:
+      ConnectionStrings__Abasto: Server=127.0.0.1,1433;Database=AbastoCI;User Id=sa;Password=Abasto-CI-${{ github.run_id }}-Qx9;Encrypt=true;TrustServerCertificate=true
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: cp -r web/dist api/wwwroot
+      - run: dotnet publish api/Abasto.csproj -c Release -p:UseAppHost=false -o artifacts/server
+      - name: Iniciar API y aplicar migraciones
+        run: |
+          dotnet artifacts/server/Abasto.dll > "$RUNNER_TEMP/abasto.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/abasto.pid"
+          node scripts/wait-api.mjs || { cat "$RUNNER_TEMP/abasto.log"; exit 1; }
+      - run: npm run test:api
+      - name: Verificar persistencia tras reiniciar la API
+        run: |
+          node tests/restart.mjs write "$RUNNER_TEMP/abasto-probe.json"
+          kill "$(cat "$RUNNER_TEMP/abasto.pid")"
+          for attempt in {1..40}; do
+            if ! curl -fsS -o /dev/null http://127.0.0.1:5294/api/health 2>/dev/null; then break; fi
+            sleep 0.25
+          done
+          if curl -fsS -o /dev/null http://127.0.0.1:5294/api/health 2>/dev/null; then exit 1; fi
+          dotnet artifacts/server/Abasto.dll >> "$RUNNER_TEMP/abasto.log" 2>&1 &
+          node scripts/wait-api.mjs
+          node tests/restart.mjs read "$RUNNER_TEMP/abasto-probe.json"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: pruebas-visuales
+          path: |
+            artifacts/panel-*.png
+            test-results/
+      - name: Empaquetar API para alojamiento ASP.NET
+        run: |
+          dotnet publish api/Abasto.csproj -c Release -r win-x64 --self-contained true -o artifacts/windows
+          mkdir -p artifacts/release
+          (cd artifacts/server && zip -qr ../release/Abasto-Servidor-IIS.zip .)
+          cp windows/* artifacts/windows/
+          (cd artifacts/windows && zip -qr ../release/Abasto-Windows.zip .)
+          cp artifacts/panel-*.png artifacts/release/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: distribucion
+          path: artifacts/release/
+  windows:
+    name: Arranque del ZIP con SQL Server LocalDB
+    runs-on: windows-latest
+    timeout-minutes: 12
+    needs: integration
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: distribucion
+          path: artifacts
+      - name: Arrancar paquete y comprobar el panel
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'Abasto prueba Windows'
+          Expand-Archive -LiteralPath artifacts/Abasto-Windows.zip -DestinationPath $destination
+          $localdb = (Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (!$localdb) { throw 'SQL Server Express LocalDB no está instalado en el runner.' }
+          & $localdb start MSSQLLocalDB
+          $exe = Join-Path $destination 'Abasto.exe'
+          $env:ABASTO_OPEN_BROWSER = '0'
+          $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c call "Iniciar Abasto.cmd"' -WorkingDirectory $destination -WindowStyle Hidden -PassThru
+          try {
+            for ($attempt = 0; $attempt -lt 75; $attempt++) {
+              if ($process.HasExited) { throw "Abasto salió con código $($process.ExitCode)." }
+              try { $health = Invoke-RestMethod http://127.0.0.1:5294/api/health; if ($health.database -eq 'ok') { break } } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if ($health.database -ne 'ok') { throw 'LocalDB o la API no respondieron.' }
+            if ((Invoke-WebRequest http://127.0.0.1:5294).Content -notmatch 'Abasto') { throw 'Falta el panel.' }
+          } finally {
+            Get-Process -Name Abasto -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $exe } | Stop-Process
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
+  release:
+    name: Publicar distribución 1.0.0
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    needs: [integration, windows]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: distribucion
+          path: release
+      - name: Publicar archivos verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 --target "$GITHUB_SHA" --title "Abasto 1.0.0" --notes "Stock y compras para Windows x64 con SQL Server LocalDB. Extraé el ZIP y abrí Iniciar Abasto.cmd. La distribución de servidor incluye el panel y la API para IIS." release/*
+          fi
