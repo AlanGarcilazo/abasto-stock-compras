@@ -1,0 +1,22 @@
+name: Generar migración inicial de EF Core
+on:
+  push:
+    branches: [preparar-migracion]
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install dotnet-ef --tool-path "$RUNNER_TEMP/ef" --version 10.0.15
+      - run: '"$RUNNER_TEMP/ef/dotnet-ef" migrations add InitialInventory --project api --output-dir Migrations'
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add api/Migrations
+          git commit -m "Generar esquema inicial y snapshot con EF Core 10"
+          git push
